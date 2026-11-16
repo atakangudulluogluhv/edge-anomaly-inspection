@@ -22,6 +22,19 @@ device: auto         # auto | cpu | cuda | mps
 batch_size: 16
 num_workers: 0       # 0 is the safest on Windows
 
+# ---------------------------------------------------------------- methods
+# Lists under `grid` are tried on the VALIDATION split; the value with the best
+# validation AUROC is kept. The test split is never used for this choice.
+
+classical:
+  # rigid = centre + rotate each part onto the golden image.
+  # transistor: none. One defect type is 'misplaced'; aligning the transistor
+  # would remove exactly that defect.
+  align: {metal_nut: rigid, screw: rigid, transistor: none}
+  std_floor: 0.02          # minimum per-pixel std (0-1 colour-distance units)
+  grid:
+    blur_sigma: [1, 2, 4]  # pixels, at image_size
+
 # Per-category archives listed on the official MVTec AD downloads page
 # (https://www.mvtec.com/company/research/datasets/mvtec-ad/downloads).
 # These are share links and may expire. If they do, download the archive by hand

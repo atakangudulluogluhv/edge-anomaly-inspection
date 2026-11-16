@@ -1,0 +1,9 @@
+experiment,method,category,frr_target,defect_type,caught,total,recall,recall_lo,recall_hi
+main,classical,metal_nut,0.0100,bent,13,13,1.0000,0.7719,1.0000
+main,classical,metal_nut,0.0100,color,1,11,0.0909,0.0162,0.3774
+main,classical,metal_nut,0.0100,flip,11,11,1.0000,0.7412,1.0000
+main,classical,metal_nut,0.0100,scratch,3,11,0.2727,0.0975,0.5657
+main,classical,metal_nut,0.0500,bent,13,13,1.0000,0.7719,1.0000
+main,classical,metal_nut,0.0500,color,1,11,0.0909,0.0162,0.3774
+main,classical,metal_nut,0.0500,flip,11,11,1.0000,0.7412,1.0000
+main,classical,metal_nut,0.0500,scratch,4,11,0.3636,0.1517,0.6462
