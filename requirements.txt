@@ -1,0 +1,21 @@
+# Python 3.10+. Pinned for reproducibility.
+#
+# torch/torchvision: install the build for your hardware FIRST, then this file.
+#   CPU only:            pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cpu
+#   NVIDIA (incl. RTX 50xx, which needs CUDA 12.8):
+#                        pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+# pip then sees torch as already installed and leaves it alone.
+torch==2.7.1
+torchvision==0.22.1
+
+numpy==2.2.6
+opencv-python-headless==4.11.0.86
+scikit-learn==1.7.2
+PyYAML==6.0.3
+pandas==2.3.3
+matplotlib==3.10.7
+tqdm==4.67.3
+pytest==8.4.2
+
+# Added in later milestones: onnx / onnxruntime (M6). anomalib goes in a
+# separate venv (requirements-anomalib.txt, M4) because it pins its own torch.

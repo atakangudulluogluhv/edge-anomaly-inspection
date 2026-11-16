@@ -1,0 +1,32 @@
+# Default config. Every script reads this file (or one passed with --config).
+# The env var ANOMALY_DATA_ROOT overrides data_root, so each machine can keep the
+# data wherever it likes without editing this file.
+
+# Keep the data OUTSIDE the repo and outside OneDrive (MVTec is several GB).
+data_root: C:/data/mvtec_ad
+
+categories: [metal_nut, screw, transistor]
+
+seed: 0
+
+split:
+  # Fraction of the official train/good images held out as a calibration set.
+  # Thresholds (1% / 5% false-reject rate) are chosen ONLY on these images.
+  calib_fraction: 0.2
+  # Fraction of each defect type (and of test/good) in the official test set
+  # that goes to validation. The rest is the held-out test set.
+  val_fraction: 0.5
+
+image_size: 256      # images are resized to image_size x image_size
+device: auto         # auto | cpu | cuda | mps
+batch_size: 16
+num_workers: 0       # 0 is the safest on Windows
+
+# Per-category archives listed on the official MVTec AD downloads page
+# (https://www.mvtec.com/company/research/datasets/mvtec-ad/downloads).
+# These are share links and may expire. If they do, download the archive by hand
+# and run: python scripts/download.py --archive <file.tar.xz>
+download_urls:
+  metal_nut: https://www.mydrive.ch/shares/163647/6d5a833cdee9035a45d5ce0921ecd24d/download/420937637-1629959294/metal_nut.tar.xz
+  screw: https://www.mydrive.ch/shares/163649/cfd394b4e3a49013745fab9e2084988a/download/420938130-1629960389/screw.tar.xz
+  transistor: https://www.mydrive.ch/shares/163652/619a88c3d5f3f57b46b00f44f04ad6e6/download/420938166-1629960554/transistor.tar.xz

@@ -1,0 +1,28 @@
+# data never goes in the repo (licence + size).
+# Leading slash = only the top-level data/ folder. Without it, git would also
+# ignore src/anomaly/data/ (the source code).
+/data/
+*.tar.xz
+*.part
+
+# model artefacts
+*.onnx
+*.pt
+*.pth
+*.npy
+*.npz
+checkpoints/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv*/
+*.egg-info/
+.pytest_cache/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
