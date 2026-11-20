@@ -1,6 +1,7 @@
 # Few-shot visual anomaly detection for industrial inspection, on the edge
 
 Work in progress. The full README will be written from real results at the end.
+The ideas behind each milestone are explained in [docs/theory.md](docs/theory.md).
 
 ## Data
 
