@@ -113,4 +113,3 @@ of map. Grid on val: loss {mse, ssim} × latent_dim {64, 256}. Trained on GPU
 - Check the SSIM hypothesis by looking at SSIM maps of good images.
 - Add AUPRO, since pixel AUROC is dominated by background.
 - M4: pretrained-feature methods.
-- Ask before every push (agreed with the user). Commit `ea3b7a2` (M2) is local only and not pushed yet.
