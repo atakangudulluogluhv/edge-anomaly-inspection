@@ -8,3 +8,15 @@ main,classical,screw,"{""blur_sigma"": 4}",0.2892,57.0768
 main,classical,transistor,"{""blur_sigma"": 1}",0.8617,3.9962
 main,classical,transistor,"{""blur_sigma"": 2}",0.8433,6.8061
 main,classical,transistor,"{""blur_sigma"": 4}",0.8183,7.8855
+main,autoencoder,metal_nut,"{""latent_dim"": 64, ""loss"": ""mse""}",0.6867,86.6237
+main,autoencoder,metal_nut,"{""latent_dim"": 64, ""loss"": ""ssim""}",0.6692,113.2184
+main,autoencoder,metal_nut,"{""latent_dim"": 256, ""loss"": ""mse""}",0.6499,73.3492
+main,autoencoder,metal_nut,"{""latent_dim"": 256, ""loss"": ""ssim""}",0.6538,120.0686
+main,autoencoder,screw,"{""latent_dim"": 64, ""loss"": ""mse""}",0.7817,98.7158
+main,autoencoder,screw,"{""latent_dim"": 64, ""loss"": ""ssim""}",0.5200,165.2634
+main,autoencoder,screw,"{""latent_dim"": 256, ""loss"": ""mse""}",0.7767,106.1752
+main,autoencoder,screw,"{""latent_dim"": 256, ""loss"": ""ssim""}",0.5450,174.3097
+main,autoencoder,transistor,"{""latent_dim"": 64, ""loss"": ""mse""}",0.7650,138.0330
+main,autoencoder,transistor,"{""latent_dim"": 64, ""loss"": ""ssim""}",0.6267,177.7032
+main,autoencoder,transistor,"{""latent_dim"": 256, ""loss"": ""mse""}",0.7400,145.1962
+main,autoencoder,transistor,"{""latent_dim"": 256, ""loss"": ""ssim""}",0.6117,183.6457

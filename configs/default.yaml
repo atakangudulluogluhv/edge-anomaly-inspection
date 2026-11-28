@@ -35,6 +35,19 @@ classical:
   grid:
     blur_sigma: [1, 2, 4]  # pixels, at image_size
 
+autoencoder:
+  # rotate = random rotation of every training image. Never flips: the
+  # metal_nut defect 'flip' is a mirrored nut. transistor: none, same reason
+  # as for the classical alignment ('misplaced').
+  augment: {metal_nut: rotate, screw: rotate, transistor: none}
+  epochs: 300
+  lr: 1.0e-3
+  map_blur_sigma: 4        # Gaussian blur of the error map, pixels
+  score_device: cpu        # train on `device`, score on CPU (the edge number)
+  grid:
+    loss: [mse, ssim]
+    latent_dim: [64, 256]
+
 # Per-category archives listed on the official MVTec AD downloads page
 # (https://www.mvtec.com/company/research/datasets/mvtec-ad/downloads).
 # These are share links and may expire. If they do, download the archive by hand

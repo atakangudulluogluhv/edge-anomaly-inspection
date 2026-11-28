@@ -6,6 +6,7 @@ from `results/*.csv`; [notes.md](notes.md) has the full list of findings.
 
 - [M1 — Problem setup and evaluation](#m1--problem-setup-and-evaluation)
 - [M2 — Classical golden-image baseline](#m2--classical-golden-image-baseline)
+- [M3 — Convolutional autoencoder](#m3--convolutional-autoencoder)
 
 ---
 
@@ -207,3 +208,85 @@ for the learned-feature methods in the next milestones.
 On a real line this is the batch-to-batch drift of lighting or material. It
 means the threshold has to be re-calibrated from time to time, and it is
 listed under Limitations.
+
+---
+
+## M3 — Convolutional autoencoder
+
+The golden-image method compares every part with **one** reference image, so it
+needs pixel-exact alignment. An autoencoder instead compares each part with
+**its own reconstruction**. Code: `src/anomaly/methods/autoencoder.py`.
+
+### The idea
+
+An autoencoder is two networks in a row:
+
+```
+x  --encoder-->  z (a short vector)  --decoder-->  x̂ ≈ x
+```
+
+It is trained on good images only, to make `x̂` as close to `x` as possible.
+Because `z` is much smaller than the image (64 numbers for 196,608 pixel
+values), the network cannot copy the input. It has to learn what good parts
+have in common and redraw the part from that. A defect was never seen, so it
+is not in that "vocabulary": the reconstruction shows the part repaired, and
+
+```
+anomaly map  e(p) = || x(p) − x̂(p) ||²       image score = max_p blur(e)(p)
+```
+
+lights up where the defect is.
+
+### Design choices
+
+- **Dense bottleneck.** Five stride-2 convolutions shrink 256×256 to 8×8, then
+  a linear layer makes one vector `z`. A purely convolutional 8×8 bottleneck
+  keeps a spatial grid and can learn something close to the identity map,
+  which also reconstructs defects. The size of `z` (`latent_dim`) is the main
+  knob: too large and defects get reconstructed, too small and good parts are
+  reconstructed badly.
+- **Loss: MSE or SSIM.** MSE is the average squared pixel difference. SSIM
+  compares local brightness, contrast and structure in a small window, and
+  was proposed for autoencoder anomaly detection because MSE rewards blurry
+  output (Bergmann et al., 2019). Both were tried on val; the map uses the
+  same measure as the loss.
+- **Augmentation follows the physics of each category.** Nuts and screws lie
+  at any angle, so training images are rotated by a random angle (edge pixels
+  copied into the corners). **No flips:** metal_nut's "flip" defect is a
+  mirrored nut, and flipped training images would teach the network that a
+  mirrored nut is good. transistor gets no augmentation, for the same reason
+  it gets no alignment.
+- **Train on GPU, score on CPU,** so ms/image is the edge number.
+
+### What the results say (test split)
+
+| category | AE image AUROC | classical |
+|---|---|---|
+| metal_nut | 0.607 | 0.836 |
+| screw | 0.894 | 0.542 |
+| transistor | 0.790 | 0.827 |
+
+**screw is the win.** The golden image failed because the threads never line
+up. The AE never lines anything up: each screw is compared with its own
+redrawn copy, so thread phase does not matter. This confirms the diagnosis
+from M2.
+
+**metal_nut is the loss.** A slight colour change or a thin scratch is a
+small squared error, and the reconstruction is blurry anyway, so these
+defects stay below the error on bright rims of good nuts. Aligned nuts match
+a golden image well, so the classical method had the advantage here.
+
+**MSE beat SSIM everywhere.** The SSIM loss stalls at about 0.18: the small
+bottleneck cannot reproduce fine texture, and SSIM measures exactly that
+structure, so the map is high on all textured areas of good parts as well.
+
+**A caution about pixel AUROC.** It rose to 0.89–0.98 in every category,
+even where image AUROC fell. Most pixels are background, which the AE
+reconstructs almost perfectly, so the many easy pixels dominate. That is why
+a region-based metric (AUPRO) is planned.
+
+**Known weakness of the approach.** The AE has to be good at reconstructing
+good parts and bad at reconstructing defects, and both depend on the same
+capacity. Fine texture is lost before defects are, so small defects on
+textured surfaces are the hardest case. Methods built on pretrained features
+(next milestone) avoid reconstruction entirely.

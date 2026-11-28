@@ -11,4 +11,12 @@ def build_method(name: str, category: str, cfg: dict, **params) -> AnomalyMethod
 
         c = cfg["classical"]
         return ClassicalGolden(align=c["align"][category], std_floor=c["std_floor"], **params)
+    if name == "autoencoder":
+        from .autoencoder import ConvAutoencoder
+
+        c = cfg["autoencoder"]
+        return ConvAutoencoder(augment=c["augment"][category], epochs=c["epochs"], lr=c["lr"],
+                               batch_size=cfg["batch_size"], map_blur_sigma=c["map_blur_sigma"],
+                               device=cfg["device"], score_device=c["score_device"],
+                               seed=cfg["seed"], verbose=True, **params)
     raise ValueError(f"unknown method {name!r}")

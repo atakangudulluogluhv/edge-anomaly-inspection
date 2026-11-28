@@ -53,6 +53,51 @@ was produced by a script; the source file is named next to it.
 - **misplaced 5/5** supports the choice of no alignment: a missing or shifted transistor is a large change at a fixed position.
 - **Thresholds are high (≈26–27)** because the parts sit at a nearly fixed position, so the per-pixel std is very small and any change gives a large z.
 
+## Convolutional autoencoder, all categories (results/main.csv, method "autoencoder")
+
+Setup: five stride-2 convs to 8×8, dense bottleneck, mirrored decoder, 300
+epochs, Adam 1e-3 with cosine decay, map blurred with sigma 4, image score = max
+of map. Grid on val: loss {mse, ssim} × latent_dim {64, 256}. Trained on GPU
+(75–185 s per config), scored on CPU.
+
+| category | AE image AUROC | classical | AE pixel AUROC | classical | recall @5% FRR | test FRR | CPU ms/img |
+|---|---|---|---|---|---|---|---|
+| metal_nut | 0.607 | 0.836 | 0.889 | 0.765 | 20/46 | 2/11 | 10.3 |
+| screw | **0.894** | 0.542 | 0.983 | 0.721 | 30/59 | 0/21 | 10.1 |
+| transistor | 0.790 | 0.827 | 0.903 | 0.743 | 10/20 | 4/30 | 10.0 |
+
+- **MSE with latent_dim 64 won on val in every category.** SSIM was clearly
+  worse: on screw val AUROC was 0.52/0.55 for SSIM vs 0.78/0.78 for MSE
+  (`results/tuning.csv`).
+- **Why SSIM loses here:** the SSIM training loss stalls at about 0.18 (mean
+  SSIM ≈ 0.82), while the MSE loss keeps falling. The bottleneck cannot
+  reproduce fine texture (metal_nut surface, screw threads), and SSIM measures
+  exactly that structure, so 1 − SSIM is high on every textured area of good
+  parts too. MSE barely notices low-amplitude texture. This is a hypothesis
+  from the loss curves; I have not checked the SSIM maps directly.
+- **screw: 0.54 → 0.89.** The AE compares each screw with its own
+  reconstruction, not with one golden image, so thread phase and position
+  along the axis no longer matter. This is the result the classical baseline
+  predicted. The thread region still has some error on good screws (the
+  reconstruction is blurry there, see `docs/examples/autoencoder_screw.png`),
+  which is why thread_side is only 2/11.
+- **metal_nut: 0.84 → 0.61.** Per defect at 5% FRR: flip 11/11, bent 7/13,
+  scratch 2/11, color 0/11. Color and scratch barely show in the map: a slight
+  colour shift or a thin scratch is a small MSE, and the reconstruction is
+  blurry anyway. The highest-scoring good nuts light up on bright rims
+  (specular highlights again). The classical method was better here because
+  aligned metal nuts match the golden image well.
+- **transistor: 0.83 → 0.79**, misplaced still 5/5; leads (bent 2/5, cut 1/5)
+  are thin and lost in the blur. n = 5 per type, so this is within noise.
+- **Pixel AUROC is higher everywhere (0.89–0.98) even where image AUROC is
+  worse.** Careful: pixel AUROC is dominated by the large, easy background,
+  which the AE reconstructs almost perfectly. It does not mean the AE finds
+  small defects better. An AUPRO metric would show this (open item).
+- **Val/test disagreement:** metal_nut val 0.69 vs test 0.61, screw val 0.78
+  vs test 0.89. The halves have 11–30 goods, so ±0.1 is expected noise.
+- **Speed:** 10 ms/image on CPU, faster than classical with alignment
+  (31 / 94 ms) because there is no per-image registration.
+
 ## Bugs found
 
 - **cv2.warpPolar without WARP_FILL_OUTLIERS** left samples outside the image uninitialised, so the rotation estimate was randomly wrong for off-centre parts.
@@ -64,5 +109,8 @@ was produced by a script; the source file is named next to it.
 ## Open items
 
 - ~~Run the classical method on screw and transistor.~~ Done; see the sections above.
-- M3: convolutional autoencoder.
+- ~~M3: convolutional autoencoder.~~ Done; see the section above.
+- Check the SSIM hypothesis by looking at SSIM maps of good images.
+- Add AUPRO, since pixel AUROC is dominated by background.
+- M4: pretrained-feature methods.
 - Ask before every push (agreed with the user). Commit `ea3b7a2` (M2) is local only and not pushed yet.
