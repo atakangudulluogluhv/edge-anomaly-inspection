@@ -98,6 +98,29 @@ of map. Grid on val: loss {mse, ssim} × latent_dim {64, 256}. Trained on GPU
 - **Speed:** 10 ms/image on CPU, faster than classical with alignment
   (31 / 94 ms) because there is no per-image registration.
 
+## AUPRO (results/main.csv, column "aupro")
+
+Per-region overlap integrated up to 30% pixel FPR, normalised to [0, 1];
+every connected defect region (8-connected) counts equally. Computed exactly
+from sorted pixel scores (`metrics.aupro`). Existing rows were back-filled from
+the saved float16 test maps (`scripts/add_aupro.py`); the saved maps reproduce
+the stored pixel AUROC to 3 decimals.
+
+| category | classical pixel AUROC | classical AUPRO | AE pixel AUROC | AE AUPRO |
+|---|---|---|---|---|
+| metal_nut | 0.765 | 0.631 | 0.889 | 0.651 |
+| screw | 0.721 | 0.371 | 0.983 | 0.918 |
+| transistor | 0.743 | 0.450 | 0.903 | 0.719 |
+
+- AUPRO is 0.07–0.35 below pixel AUROC everywhere, as expected.
+- **metal_nut confirms the suspicion:** the AE's 0.889 pixel AUROC came from
+  the background and the large flip/bent regions. Region-weighted it is 0.651,
+  barely above classical (0.631). Thin scratches and colour defects are missed.
+- **screw holds up (0.918):** the AE really localises screw defects, not only
+  the background.
+- Random-map AUPRO is 0.15 (PRO = FPR), so classical screw at 0.371 is only
+  modestly better than chance at localisation.
+
 ## Bugs found
 
 - **cv2.warpPolar without WARP_FILL_OUTLIERS** left samples outside the image uninitialised, so the rotation estimate was randomly wrong for off-centre parts.
@@ -111,5 +134,5 @@ of map. Grid on val: loss {mse, ssim} × latent_dim {64, 256}. Trained on GPU
 - ~~Run the classical method on screw and transistor.~~ Done; see the sections above.
 - ~~M3: convolutional autoencoder.~~ Done; see the section above.
 - Check the SSIM hypothesis by looking at SSIM maps of good images.
-- Add AUPRO, since pixel AUROC is dominated by background.
+- ~~Add AUPRO, since pixel AUROC is dominated by background.~~ Done; see the AUPRO section above.
 - M4: pretrained-feature methods.

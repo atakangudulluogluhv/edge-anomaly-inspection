@@ -12,6 +12,7 @@ import pandas as pd
 
 from .data.mvtec import Sample, read_image, read_mask
 from .metrics import (
+    aupro,
     image_auroc,
     operating_point,
     per_defect_recall,
@@ -49,7 +50,9 @@ def summarise(test_samples: list[Sample], test_scores: np.ndarray, calib_scores:
     labels = np.array([s.label for s in test_samples])
     types = [s.defect_type for s in test_samples]
     auroc = image_auroc(test_scores, labels)
-    p_auroc = pixel_auroc(maps, masks) if maps is not None and masks is not None else float("nan")
+    has_maps = maps is not None and masks is not None
+    p_auroc = pixel_auroc(maps, masks) if has_maps else float("nan")
+    p_aupro = aupro(maps, masks) if has_maps else float("nan")
 
     rows, defect_rows = [], []
     for frr in FRR_TARGETS:
@@ -59,7 +62,7 @@ def summarise(test_samples: list[Sample], test_scores: np.ndarray, calib_scores:
         f_lo, f_hi = wilson_ci(op["fp"], op["fp"] + op["tn"])
         rows.append({
             **base,
-            "image_auroc": auroc, "pixel_auroc": p_auroc,
+            "image_auroc": auroc, "pixel_auroc": p_auroc, "aupro": p_aupro,
             "frr_target": frr, "threshold": t,
             "recall": op["recall"], "recall_lo": r_lo, "recall_hi": r_hi,
             "frr": op["frr"], "frr_lo": f_lo, "frr_hi": f_hi,

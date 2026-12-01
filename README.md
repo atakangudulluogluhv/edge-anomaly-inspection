@@ -31,14 +31,14 @@ rate** (FRR). Recall is the share of defective parts caught; the brackets are
 95% Wilson intervals. Inference time is measured on the CPU of the development PC
 (averaged over the test split).
 
-| Method | Category | Image AUROC | Pixel AUROC | Recall @ 5% FRR | Test FRR | ms / image (CPU) |
-|---|---|---|---|---|---|---|
-| Classical golden image | metal_nut | **0.836** | 0.765 | 29/46 (0.49–0.75) | 3/11 | 30.7 |
-| | screw | 0.542 | 0.721 | 20/59 (0.23–0.47) | 4/21 | 94.5 |
-| | transistor | **0.827** | 0.743 | 11/20 (0.34–0.74) | 0/30 | 2.9 |
-| Convolutional autoencoder | metal_nut | 0.607 | 0.889 | 20/46 (0.30–0.58) | 2/11 | 10.3 |
-| | screw | **0.894** | 0.983 | 30/59 (0.38–0.63) | 0/21 | 10.1 |
-| | transistor | 0.790 | 0.903 | 10/20 (0.30–0.70) | 4/30 | 10.0 |
+| Method | Category | Image AUROC | Pixel AUROC | AUPRO | Recall @ 5% FRR | Test FRR | ms / image (CPU) |
+|---|---|---|---|---|---|---|---|
+| Classical golden image | metal_nut | **0.836** | 0.765 | 0.631 | 29/46 (0.49–0.75) | 3/11 | 30.7 |
+| | screw | 0.542 | 0.721 | 0.371 | 20/59 (0.23–0.47) | 4/21 | 94.5 |
+| | transistor | **0.827** | 0.743 | 0.450 | 11/20 (0.34–0.74) | 0/30 | 2.9 |
+| Convolutional autoencoder | metal_nut | 0.607 | 0.889 | 0.651 | 20/46 (0.30–0.58) | 2/11 | 10.3 |
+| | screw | **0.894** | 0.983 | 0.918 | 30/59 (0.38–0.63) | 0/21 | 10.1 |
+| | transistor | 0.790 | 0.903 | 0.719 | 10/20 (0.30–0.70) | 4/30 | 10.0 |
 
 Source: [`results/main.csv`](results/main.csv). Recall per defect type is in
 [`results/per_defect.csv`](results/per_defect.csv), and the validation score of every
@@ -56,9 +56,13 @@ hyperparameter tried is in [`results/tuning.csv`](results/tuning.csv).
 - **Subtle defects on shiny surfaces are the hardest case.** Metal nut
   scratches and colour defects are missed by both methods, because specular
   highlights on good nuts score just as high.
-- **Pixel AUROC flatters the autoencoder.** Most pixels are background, which
-  the autoencoder reconstructs almost perfectly, so pixel AUROC rises even
-  where image AUROC falls. A region-based metric (AUPRO) is planned.
+- **Pixel AUROC flatters every method.** Most pixels are background and large
+  defects contain most defect pixels, so pixel AUROC stays high even when small
+  defects are missed. AUPRO (area under the per-region overlap curve up to a 30%
+  false-positive rate on good pixels, every defect region weighted equally) is 0.07–0.35
+  lower everywhere; on
+  metal_nut the autoencoder drops from 0.889 pixel AUROC to 0.651 AUPRO, close
+  to the classical method's 0.631. Only screw keeps a high value (0.918).
 - **Small samples matter.** transistor has 5 test images per defect type, and
   the test sets have 11–30 good images, so differences of a few percentage
   points are within noise. Every rate is reported with a confidence interval.
@@ -178,7 +182,7 @@ docs/
 - [x] Classical golden-image baseline
 - [x] Convolutional autoencoder
 - [ ] Pretrained-feature methods (PatchCore), higher input resolution for thin screw defects
-- [ ] AUPRO metric
+- [x] AUPRO metric
 - [ ] Robustness to lighting changes
 - [ ] ONNX export and benchmark on an edge device
 - [ ] Failure gallery and final write-up

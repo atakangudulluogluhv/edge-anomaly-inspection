@@ -32,6 +32,69 @@ def pixel_auroc(maps, masks) -> float:
     return float(roc_auc_score(y, maps.ravel()))
 
 
+def aupro(maps, masks, max_fpr: float = 0.3) -> float:
+    """Normalised area under the per-region overlap (PRO) curve up to max_fpr.
+
+    Pixel AUROC counts pixels, so large defects and the easy background
+    dominate it. AUPRO instead treats every connected defect region (8-connected,
+    per image) as one unit:
+        PRO(t) = mean over regions of (fraction of the region with map > t)
+        FPR(t) = fraction of all defect-free pixels with map > t
+    The PRO-vs-FPR curve is integrated from FPR 0 to max_fpr (higher FPRs are
+    useless on a line) and divided by max_fpr, so a perfect map gives 1. A
+    random map has PRO = FPR on average, so it gives max_fpr / 2 (0.15 for 0.3).
+
+    Exact computation instead of a threshold grid: sort all pixels by score;
+    lowering the threshold past a pixel adds 1/(region size * n_regions) to PRO
+    if it is a defect pixel and 1/n_ok to FPR otherwise, so both curves are
+    cumulative sums. Tied scores are crossed together (only the last point of
+    each tie group is kept).
+    """
+    from scipy import ndimage
+
+    maps = np.asarray(maps, np.float64)
+    masks = np.asarray(masks) > 0
+    if maps.shape != masks.shape:
+        raise ValueError(f"maps {maps.shape} and masks {masks.shape} must have the same shape")
+    if not 0.0 < max_fpr <= 1.0:
+        raise ValueError("max_fpr must be in (0, 1].")
+
+    pro_w = np.zeros(maps.shape, np.float64)
+    n_regions = 0
+    eight = np.ones((3, 3), int)
+    for i in range(len(masks)):
+        lab, n = ndimage.label(masks[i], structure=eight)
+        if n == 0:
+            continue
+        sizes = np.bincount(lab.ravel())
+        w = np.zeros(n + 1)
+        w[1:] = 1.0 / sizes[1:]
+        pro_w[i] = w[lab]
+        n_regions += n
+    n_ok = int((~masks).sum())
+    if n_regions == 0 or n_ok == 0:
+        raise ValueError("AUPRO needs at least one defect region and some defect-free pixels.")
+    pro_w /= n_regions
+    fpr_w = (~masks).astype(np.float64) / n_ok
+
+    order = np.argsort(-maps.ravel(), kind="stable")
+    s = maps.ravel()[order]
+    fpr = np.cumsum(fpr_w.ravel()[order])
+    pro = np.cumsum(pro_w.ravel()[order])
+    last_of_tie = np.append(s[1:] != s[:-1], True)
+    fpr = np.concatenate([[0.0], fpr[last_of_tie]])
+    pro = np.concatenate([[0.0], pro[last_of_tie]])
+
+    # Cut the curve at max_fpr, interpolating the last point.
+    k = int(np.searchsorted(fpr, max_fpr, side="right"))
+    if k < len(fpr):
+        f0, f1, p0, p1 = fpr[k - 1], fpr[k], pro[k - 1], pro[k]
+        p_cut = p0 + (p1 - p0) * (max_fpr - f0) / (f1 - f0) if f1 > f0 else p1
+        fpr = np.append(fpr[:k], max_fpr)
+        pro = np.append(pro[:k], p_cut)
+    return float(np.trapezoid(pro, fpr) / max_fpr)
+
+
 def threshold_at_frr(good_scores, frr: float) -> float:
     """Smallest threshold t such that fraction(good_scores > t) <= frr.
 

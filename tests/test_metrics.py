@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from anomaly.metrics import (
+    aupro,
     image_auroc,
     operating_point,
     per_defect_recall,
@@ -116,6 +117,52 @@ def test_pixel_auroc():
     assert pixel_auroc(maps, masks) == 1.0
     with pytest.raises(ValueError):
         pixel_auroc(maps[:, :2], masks)
+
+
+# ---------- AUPRO ----------
+
+def _two_region_masks():
+    """One image with a large region (100 px) and a small one (4 px), plus one good image."""
+    masks = np.zeros((2, 32, 32), np.uint8)
+    masks[0, 2:12, 2:12] = 1      # large
+    masks[0, 25:27, 25:27] = 1    # small
+    return masks
+
+
+def test_aupro_perfect_map_is_one():
+    masks = _two_region_masks()
+    assert aupro(masks.astype(float), masks) == pytest.approx(1.0)
+
+
+def test_aupro_random_map_is_about_half_max_fpr():
+    rng = np.random.default_rng(0)
+    masks = np.zeros((20, 64, 64), np.uint8)
+    for i in range(20):
+        r, c = rng.integers(0, 54, 2)
+        masks[i, r:r + 10, c:c + 10] = 1
+    maps = rng.random(masks.shape)
+    assert aupro(maps, masks, max_fpr=0.3) == pytest.approx(0.15, abs=0.02)
+
+
+def test_aupro_weights_regions_equally_unlike_pixel_auroc():
+    """Finding only the large region: pixel AUROC stays high, AUPRO drops to about 0.6."""
+    masks = _two_region_masks()
+    maps = np.zeros(masks.shape)
+    maps[0, 2:12, 2:12] = 1.0     # small region missed (scores like background)
+    assert pixel_auroc(maps, masks) > 0.95
+    # Curve: (0, 0) -> (0, 0.5) -> (1, 1); cut at 0.3 gives PRO 0.65, area 0.1725 / 0.3.
+    assert aupro(maps, masks) == pytest.approx(0.575)
+
+
+def test_aupro_ties_are_crossed_together():
+    """A constant map carries no information: one jump from (0, 0) to (1, 1) -> 0.15."""
+    masks = _two_region_masks()
+    assert aupro(np.zeros(masks.shape), masks) == pytest.approx(0.15)
+
+
+def test_aupro_needs_regions():
+    with pytest.raises(ValueError):
+        aupro(np.zeros((1, 4, 4)), np.zeros((1, 4, 4)))
 
 
 # ---------- Wilson CI ----------
