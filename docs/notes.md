@@ -121,6 +121,53 @@ the stored pixel AUROC to 3 decimals.
 - Random-map AUPRO is 0.15 (PRO = FPR), so classical screw at 0.371 is only
   modestly better than chance at localisation.
 
+## Tabular track: SECOM end-of-line measurements (results/tabular/)
+
+Why: the same one-class question on measurement vectors instead of images
+(the setting of an end-of-line verification test). Data: UCI SECOM, 1567
+units, 590 anonymised measurements, pass/fail from in-house line testing,
+timestamps July to October 2008. Kept outside the repo (`C:/data/secom`).
+
+**Split is ordered in time** (`tabular/data.py`): first 60% of rows =
+development, last 40% = test (20 Sep to 17 Oct, strictly later). Development
+passes: fit (oldest 60%), val goods (next 20%), calib (newest 20%);
+development fails all go to val. fit 518 / val 249 (76 fails) / calib 173 /
+test 627 (28 fails). A random split would hide drift.
+
+**Preprocessing, fitted on fit only:** drop measurements missing in >50% of
+fit rows (24) or constant on fit (122) → 444 left; median imputation; robust z
+= (x − median) / (1.4826·MAD); clip to ±10. Some near-constant sensors spike
+to |z| ≈ 1e5, which would dominate every distance. The limits method uses the
+unclipped z: clipped, max |z| saturates at 10 for almost every unit (first run
+caught 0 fails with threshold exactly 10).
+
+Test results at 5% target FRR (thresholds from calib):
+
+| method | test AUROC | avg precision (chance 0.045) | caught | false rejects |
+|---|---|---|---|---|
+| limits (max \|z\|) | 0.45 | 0.041 | 4/28 | 70/599 |
+| mahalanobis (Ledoit-Wolf) | 0.52 | 0.050 | 3/28 | 74/599 |
+| pca SPE (50% var) | 0.54 | 0.059 | 3/28 | 45/599 |
+| isolation forest (max_features 0.1) | 0.61 | 0.073 | 4/28 | 36/599 |
+| MLP autoencoder (latent 4) | 0.63 | 0.069 | 4/28 | 62/599 |
+
+- **The fails are barely visible in these measurements.** The label is
+  downstream yield, not "the measurement was abnormal"; many fails come from
+  causes not measured here. With 28 test fails the recall intervals are about
+  ±0.12, so no method is clearly better than another. Known for SECOM.
+- **Drift is clearly visible.** Calib (8–20 Sep) passes are rejected at ~5% by
+  construction, but in the week of 6 Oct the limits and Mahalanobis methods
+  reject 22–23% of passes; PCA 10%, AE 11%, iforest 7%. Healthy behaviour
+  moved, so a threshold set once goes stale. Recalibration / drift monitoring
+  is needed, independent of the detector.
+- **Isolation forest limitation (unit test):** a value far outside the
+  training range is not more isolated than the most extreme training unit
+  (splits are drawn within the range), and axis-parallel splits barely see a
+  correlation break.
+- Since real fails carry little signal here, the next step is a controlled
+  experiment: inject known faults (spike, slow drift, correlation break) into
+  test passes, so detection and "which measurement" can be scored exactly.
+
 ## Bugs found
 
 - **cv2.warpPolar without WARP_FILL_OUTLIERS** left samples outside the image uninitialised, so the rotation estimate was randomly wrong for off-centre parts.

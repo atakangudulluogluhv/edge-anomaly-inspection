@@ -56,3 +56,18 @@ download_urls:
   metal_nut: https://www.mydrive.ch/shares/163647/6d5a833cdee9035a45d5ce0921ecd24d/download/420937637-1629959294/metal_nut.tar.xz
   screw: https://www.mydrive.ch/shares/163649/cfd394b4e3a49013745fab9e2084988a/download/420938130-1629960389/screw.tar.xz
   transistor: https://www.mydrive.ch/shares/163652/619a88c3d5f3f57b46b00f44f04ad6e6/download/420938166-1629960554/transistor.tar.xz
+
+# ---------------------------------------------------------------- tabular (SECOM)
+# End-of-line measurement vectors instead of images. Same protocol: learn from
+# passes only, thresholds on calib, hyperparameters on val, numbers on test.
+tabular:
+  data_root: C:/data/secom
+  dev_fraction: 0.6        # first 60% of rows (by time) = development; the rest = test
+  max_missing: 0.5         # drop measurements missing in > 50% of fit rows
+  clip: 10                 # clip standardised values to +-10 sigma
+  methods:
+    limits: {}
+    mahalanobis: {}
+    pca: {grid: {variance: [0.5, 0.7, 0.9]}}
+    iforest: {grid: {max_features: [0.1, 0.5, 1.0]}}
+    autoencoder: {grid: {latent_dim: [4, 16, 64]}}
