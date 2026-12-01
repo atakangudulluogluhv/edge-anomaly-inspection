@@ -43,22 +43,35 @@ class TabularMethod:
 
 
 class Limits(TabularMethod):
-    """Univariate limits. Contributions = |z| per measurement.
+    """Univariate limits, one band per measurement (today's practice).
+
+    Each measurement j gets its own limit L_j = the `quantile` of |z_j| over the
+    healthy fit units, i.e. its normal range. A unit's score is the largest
+    |z_j| / L_j: score > 1 means some measurement left its own healthy range,
+    and the calib threshold on the score widens or narrows all bands together
+    to hit the target false-reject rate. Heavy-tailed sensors get wide bands,
+    tight sensors narrow ones, as an engineer would set them.
 
     Uses unclipped values: with clipping, almost every unit has some
     measurement at the clip value and the max saturates.
+    Contributions = |z_j| / L_j, so the top one is the measurement that is
+    furthest outside (or closest to) its own limit.
     """
     name = "limits"
     unclipped = True
 
+    def __init__(self, quantile: float = 0.995, floor: float = 1.0):
+        self.quantile, self.floor = quantile, floor
+
     def fit(self, Z):
+        self.L = np.maximum(np.quantile(np.abs(Z), self.quantile, axis=0), self.floor)
         return self
 
-    def score(self, Z):
-        return np.abs(Z).max(1)
-
     def contributions(self, Z):
-        return np.abs(Z)
+        return np.abs(Z) / self.L
+
+    def score(self, Z):
+        return self.contributions(Z).max(1)
 
 
 class Mahalanobis(TabularMethod):

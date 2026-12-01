@@ -72,3 +72,49 @@ def test_methods_rank_a_correlation_break_or_outlier_higher(name):
     if c is not None:
         assert c.shape == bad.shape
         assert int(np.argmax(c[0])) == 0, "contribution should point at the changed measurement"
+
+
+# ---------- fault injection ----------
+
+from anomaly.tabular.inject import attribution_hits, correlated_pairs, inject, station_subset  # noqa: E402
+
+
+def _correlated(n=300, seed=0):
+    rng = np.random.default_rng(seed)
+    a, b = rng.normal(size=(n, 1)), rng.normal(size=(n, 1))
+    return np.hstack([a, a + 0.1 * rng.normal(size=(n, 1)), b, -b + 0.1 * rng.normal(size=(n, 1))])
+
+
+def test_spike_changes_exactly_one_measurement_by_the_given_size():
+    Z = _correlated()
+    inj = inject(Z, "spike", np.arange(4), np.random.default_rng(0), spike_sigma=8)
+    d = inj.Z - Z
+    assert ((d != 0).sum(1) == 1).all()
+    np.testing.assert_allclose(np.abs(d[np.arange(len(Z)), inj.feature]), 8)
+
+
+def test_corr_break_keeps_values_in_range_but_reverses_relation():
+    Z = _correlated()
+    inj = inject(Z, "corr_break", np.arange(4), np.random.default_rng(0), Z_fit=Z)
+    done = np.where(inj.feature >= 0)[0]
+    assert len(done) > 20
+    for i in done:
+        j, k = inj.feature[i], inj.partner[i]
+        assert abs(inj.Z[i, j]) <= 3                         # marginally normal
+        r = np.corrcoef(Z[:, j], Z[:, k])[0, 1]
+        assert np.sign(inj.Z[i, j]) == -np.sign(r) * np.sign(Z[i, k])   # relation reversed
+
+
+def test_correlated_pairs_and_station_subset():
+    Z = _correlated()
+    pairs = {tuple(p) for p in correlated_pairs(Z, np.arange(4), 0.9)}
+    assert pairs == {(0, 1), (1, 0), (2, 3), (3, 2)}
+    s = station_subset(Z, np.arange(4), 2, np.random.default_rng(0))
+    assert tuple(s) in {(0, 1), (2, 3)}
+
+
+def test_attribution_hits_counts_partner():
+    contrib = np.array([[0.1, 5.0, 0.2], [3.0, 0.1, 0.2]])
+    feature, partner = np.array([1, 2]), np.array([-1, 0])
+    assert attribution_hits(contrib, feature, partner, top=1).tolist() == [True, True]
+    assert attribution_hits(contrib, np.array([0, 2]), np.array([-1, -1]), top=1).tolist() == [False, False]

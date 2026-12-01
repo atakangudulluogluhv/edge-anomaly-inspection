@@ -93,11 +93,17 @@ class Preprocessor:
     2. Drop features that are (almost) constant on fit: they carry no
        information about healthy variation, and their std would be ~0.
     3. Fill missing values with the fit median.
+    3b. Drop features with MAD = 0 on fit: more than half of the healthy
+       values are identical, so their healthy variation is unknown. Found the
+       hard way: m542-m545 report one fixed value until ~7 Sep 2008 and only
+       then start to vary (a measurement-system change, not a fault). With a
+       near-zero scale their normal variation afterwards became |z| ~ 13, the
+       calib threshold rose to absorb it, and every method went blind to
+       faults in all other measurements.
     4. Robust standardisation: (x - median) / (1.4826 * MAD), so one wild
        value in the training data does not inflate the scale. 1.4826 makes
        MAD equal to the std for normal data, so a value of 3 still means
-       "3 sigma". Falls back to the std where MAD is 0 (mostly-constant
-       features with a few spikes).
+       "3 sigma".
 
     5. Clip to +-`clip`. Some nearly-constant sensors jump to |z| ~ 1e5; without
        clipping one such glitch would dominate every distance-based score.
@@ -116,14 +122,16 @@ class Preprocessor:
         with np.errstate(all="ignore"), warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)   # all-NaN columns
             std = np.nanstd(X, 0)
-        self.keep = np.where((miss <= self.max_missing) & (np.nan_to_num(std) > self.min_std))[0]
-        Xk = X[:, self.keep]
-        self.median = np.nanmedian(Xk, 0)
-        mad = 1.4826 * np.nanmedian(np.abs(Xk - self.median), 0)
-        sd = np.nanstd(Xk, 0)
-        self.scale = np.where(mad > self.min_std, mad, sd)
+        keep = np.where((miss <= self.max_missing) & (np.nan_to_num(std) > self.min_std))[0]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            med = np.nanmedian(X[:, keep], 0)
+            mad = 1.4826 * np.nanmedian(np.abs(X[:, keep] - med), 0)
+        ok = mad > self.min_std
+        self.keep, self.median, self.scale = keep[ok], med[ok], mad[ok]
         self.n_dropped_missing = int((miss > self.max_missing).sum())
-        self.n_dropped_constant = int(X.shape[1] - len(self.keep) - self.n_dropped_missing)
+        self.n_dropped_mad0 = int((~ok).sum())
+        self.n_dropped_constant = int(X.shape[1] - len(keep) - self.n_dropped_missing)
         return self
 
     def transform(self, X: np.ndarray, clip: bool = True) -> np.ndarray:

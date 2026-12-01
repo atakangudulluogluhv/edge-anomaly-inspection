@@ -135,38 +135,91 @@ development fails all go to val. fit 518 / val 249 (76 fails) / calib 173 /
 test 627 (28 fails). A random split would hide drift.
 
 **Preprocessing, fitted on fit only:** drop measurements missing in >50% of
-fit rows (24) or constant on fit (122) → 444 left; median imputation; robust z
-= (x − median) / (1.4826·MAD); clip to ±10. Some near-constant sensors spike
-to |z| ≈ 1e5, which would dominate every distance. The limits method uses the
-unclipped z: clipped, max |z| saturates at 10 for almost every unit (first run
-caught 0 fails with threshold exactly 10).
+fit rows (24), constant on fit (122) or with MAD = 0 on fit (10) → 434 left;
+median imputation; robust z = (x − median) / (1.4826·MAD); clip to ±10.
 
-Test results at 5% target FRR (thresholds from calib):
+- **MAD = 0 rule, found the hard way.** m542–m545 report one fixed value
+  until ~7 Sep 2008 and then start to vary: a measurement-system change, not a
+  fault. Their fit scale was ~0, so normal variation afterwards became
+  |z| ≈ 13 in every calib and test unit. The calib threshold rose to absorb
+  it (limits: 34), and every method went blind to faults in the other 430
+  measurements (injected 8σ spikes: limits AUROC exactly 0.50). Rule: a
+  measurement whose healthy variation is unknown on fit is not modelled.
+  Chosen from fit statistics only; it was found while diagnosing the
+  injection experiment, which used test-period units.
+- **Limits = one band per measurement:** L_j = 99.5% quantile of |z_j| on fit
+  (floor 1), score = max_j |z_j| / L_j, threshold on calib. Unclipped z:
+  clipped, max |z| saturates at 10 (first run caught 0 fails, threshold
+  exactly 10).
+
+Real fails, test, 5% target FRR (thresholds from calib):
 
 | method | test AUROC | avg precision (chance 0.045) | caught | false rejects |
 |---|---|---|---|---|
-| limits (max \|z\|) | 0.45 | 0.041 | 4/28 | 70/599 |
-| mahalanobis (Ledoit-Wolf) | 0.52 | 0.050 | 3/28 | 74/599 |
-| pca SPE (50% var) | 0.54 | 0.059 | 3/28 | 45/599 |
-| isolation forest (max_features 0.1) | 0.61 | 0.073 | 4/28 | 36/599 |
-| MLP autoencoder (latent 4) | 0.63 | 0.069 | 4/28 | 62/599 |
+| limits (own band per measurement) | 0.46 | 0.042 | 1/28 | 43/599 |
+| mahalanobis (Ledoit-Wolf) | 0.57 | 0.060 | 3/28 | 51/599 |
+| pca SPE (50% var) | 0.60 | 0.070 | 4/28 | 50/599 |
+| isolation forest (max_features 0.5) | 0.59 | 0.069 | 6/28 | 63/599 |
+| MLP autoencoder (latent 4) | 0.63 | 0.073 | 3/28 | 52/599 |
 
 - **The fails are barely visible in these measurements.** The label is
   downstream yield, not "the measurement was abnormal"; many fails come from
   causes not measured here. With 28 test fails the recall intervals are about
   ±0.12, so no method is clearly better than another. Known for SECOM.
-- **Drift is clearly visible.** Calib (8–20 Sep) passes are rejected at ~5% by
-  construction, but in the week of 6 Oct the limits and Mahalanobis methods
-  reject 22–23% of passes; PCA 10%, AE 11%, iforest 7%. Healthy behaviour
-  moved, so a threshold set once goes stale. Recalibration / drift monitoring
-  is needed, independent of the detector.
+- **Drift:** test false-reject rates are 7–10% against a 5% target; before the
+  MAD fix the limits method rejected 22% of passes in the week of 6 Oct.
+  Healthy behaviour moves, so a threshold set once goes stale.
 - **Isolation forest limitation (unit test):** a value far outside the
   training range is not more isolated than the most extreme training unit
   (splits are drawn within the range), and axis-parallel splits barely see a
   correlation break.
-- Since real fails carry little signal here, the next step is a controlled
-  experiment: inject known faults (spike, slow drift, correlation break) into
-  test passes, so detection and "which measurement" can be scored exactly.
+
+### Injected faults (results/tabular/injection.csv, scripts/inject_faults.py)
+
+Every healthy test unit gets a faulty copy with one known change (in robust
+sigma units): **spike** +-8σ on one measurement; **shift** +-3σ; **corr_break**
+for a pair with |r| ≥ 0.9 on fit, z_j := −sign(r)·z_k on units with
+1.5 ≤ |z_k| ≤ 3 (both values in range, relation reversed). Same models,
+hyperparameters (from val) and 5%-FRR calib thresholds as above. "Stations" of
+20 and 50 measurements are built from random correlated pairs (5 seeds);
+methods are refitted per subset. top1 = share of detected units whose largest
+contribution is the changed measurement or its partner.
+
+Detected at 5% target FRR (top-1 attribution in brackets), mean of 5 seeds:
+
+| n | fault | limits | mahalanobis | autoencoder | pca | iforest |
+|---|---|---|---|---|---|---|
+| 20 | spike 8σ | 0.93 (0.98) | **0.99** (1.00) | 0.95 (0.95) | 0.87 (0.97) | 0.18 |
+| 20 | shift 3σ | 0.38 (0.84) | **0.82** (0.88) | 0.28 (0.64) | 0.22 (0.52) | 0.15 |
+| 20 | corr_break | 0.08 (0.13) | **0.90** (0.98) | 0.27 (0.67) | 0.16 (0.43) | 0.11 |
+| 50 | spike 8σ | 0.81 | **1.00** | 0.58 | 0.67 | 0.15 |
+| 50 | corr_break | 0.05 | **0.82** | 0.08 | 0.08 | 0.10 |
+| 434 | spike 8σ | 0.12 | 0.23 | 0.11 | 0.11 | 0.11 |
+| 434 | corr_break | 0.07 | 0.10 | 0.09 | 0.09 | 0.11 |
+
+Clean test units are rejected at 5–11% (the drift above), so "detected" must
+be read against that; for limits on corr_break, detected = clean rate, i.e.
+completely blind.
+
+- **Limits cannot see a broken relationship.** By construction: both values
+  stay in their bands. This is the thesis claim, now with a number.
+- **Mahalanobis wins everywhere** and its contributions name the right
+  measurement 81–100% of the time (20 and 50 measurements). It also beats limits on a plain 3σ
+  shift: in a station of correlated measurements a one-sensor shift also
+  breaks the correlation with its partner.
+- **PCA and the AE are weaker here** partly because their hyperparameters
+  (50% variance, latent 4) were tuned on real fails in 434 dimensions, not
+  per station. Not tuned again on purpose: tuning on injected faults would
+  tune for the injection design.
+- **Isolation forest is the weakest** on every fault: random axis-parallel
+  splits over many measurements rarely pick the faulty one.
+- **Dimension kills sensitivity.** At 434 measurements an 8σ single-sensor
+  spike is caught 11–23% of the time. Summed scores dilute it; max scores
+  need a high threshold because some of 434 healthy values are always far
+  out (multiple testing). Implication for a real line: model per station or
+  per group of related measurements, not one model over everything.
+- Fair caveat: corr_break uses pairs with |r| ≥ 0.9 (often near-duplicate
+  sensors), the structure Mahalanobis is built for.
 
 ## Bugs found
 

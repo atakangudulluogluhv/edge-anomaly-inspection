@@ -1,12 +1,12 @@
 method,params,val_auroc,fit_seconds
-limits,{},0.6468,0.0000
-mahalanobis,{},0.5218,0.1036
-pca,"{""variance"": 0.5}",0.5649,0.1030
-pca,"{""variance"": 0.7}",0.5538,0.0973
-pca,"{""variance"": 0.9}",0.4897,0.0623
-iforest,"{""max_features"": 0.1}",0.6215,0.3215
-iforest,"{""max_features"": 0.5}",0.5815,0.3837
-iforest,"{""max_features"": 1.0}",0.5918,0.3750
-autoencoder,"{""latent_dim"": 4}",0.5953,4.2312
-autoencoder,"{""latent_dim"": 16}",0.5670,2.5915
-autoencoder,"{""latent_dim"": 64}",0.5341,2.7003
+limits,{},0.5438,0.0032
+mahalanobis,{},0.4848,0.0864
+pca,"{""variance"": 0.5}",0.5345,0.0538
+pca,"{""variance"": 0.7}",0.5203,0.0632
+pca,"{""variance"": 0.9}",0.4434,0.0564
+iforest,"{""max_features"": 0.1}",0.5817,0.2770
+iforest,"{""max_features"": 0.5}",0.6031,0.2851
+iforest,"{""max_features"": 1.0}",0.5843,0.3512
+autoencoder,"{""latent_dim"": 4}",0.5529,3.9623
+autoencoder,"{""latent_dim"": 16}",0.5326,2.5382
+autoencoder,"{""latent_dim"": 64}",0.5005,2.6062

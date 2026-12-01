@@ -110,7 +110,7 @@ def main() -> None:
     cfg = load_config(args.config)
     split, pre, Z, Z_raw = prepare(cfg)
     print(f"{len(pre.keep)} measurements kept ({pre.n_dropped_missing} mostly missing, "
-          f"{pre.n_dropped_constant} constant on fit)")
+          f"{pre.n_dropped_constant} constant, {pre.n_dropped_mad0} mostly constant (MAD 0) on fit)")
     for k, s in split.items():
         print(f"  {k:<6} {len(s.y):4d} units, {s.y.sum():3d} fails")
     for m in args.methods or list(cfg["tabular"]["methods"]):
