@@ -19,4 +19,11 @@ def build_method(name: str, category: str, cfg: dict, **params) -> AnomalyMethod
                                batch_size=cfg["batch_size"], map_blur_sigma=c["map_blur_sigma"],
                                device=cfg["device"], score_device=c["score_device"],
                                seed=cfg["seed"], verbose=True, **params)
+    if name == "patchcore":
+        from .patchcore import PatchCore
+
+        c = cfg["patchcore"]
+        return PatchCore(map_blur_sigma=c["map_blur_sigma"], max_candidates=c["max_candidates"],
+                         batch_size=cfg["batch_size"], device=cfg["device"],
+                         score_device=c["score_device"], seed=cfg["seed"], **params)
     raise ValueError(f"unknown method {name!r}")

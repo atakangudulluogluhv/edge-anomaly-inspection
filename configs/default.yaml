@@ -48,6 +48,15 @@ autoencoder:
     loss: [mse, ssim]
     latent_dim: [64, 256]
 
+patchcore:
+  # ImageNet weights, nothing is trained. No augmentation for any category.
+  map_blur_sigma: 4
+  max_candidates: 200000   # random patches entering the coreset selection
+  score_device: cpu
+  grid:
+    backbone: [resnet18, wide_resnet50_2]
+    memory_size: [2000, 10000]   # patches kept in the memory bank
+
 # Per-category archives listed on the official MVTec AD downloads page
 # (https://www.mvtec.com/company/research/datasets/mvtec-ad/downloads).
 # These are share links and may expire. If they do, download the archive by hand

@@ -8,6 +8,7 @@ Writes (rows for the same experiment/method/category are replaced, others kept):
     results/tuning.csv        validation AUROC of every hyperparameter tried
     results/scores/<method>_<category>.csv   score of every calib/val/test image
     docs/examples/<method>_<category>.png   a few anomaly maps
+The last two get an _<experiment> suffix when the experiment is not 'main'.
 """
 from __future__ import annotations
 
@@ -59,6 +60,7 @@ def example_figure(samples, images, maps, masks, threshold, path):
 
 def run(method: str, category: str, cfg: dict, experiment: str) -> None:
     root, size = cfg["data_root"], cfg["image_size"]
+    tag = f"{method}_{category}" + ("" if experiment == "main" else f"_{experiment}")
     split = load_split(REPO / "splits" / f"{category}.json")
     check_no_leak(split)
     imgs = {k: load_images(split[k], root, size) for k in ("fit", "calib", "val", "test")}
@@ -104,12 +106,12 @@ def run(method: str, category: str, cfg: dict, experiment: str) -> None:
                   for s, v in zip(samples, scores)]
     out = REPO / "results" / "scores"
     out.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(score_rows).to_csv(out / f"{method}_{category}.csv", index=False, float_format="%.5f")
-    np.savez_compressed(out / f"{method}_{category}_test_maps.npz", maps=test_maps.astype(np.float16))
+    pd.DataFrame(score_rows).to_csv(out / f"{tag}.csv", index=False, float_format="%.5f")
+    np.savez_compressed(out / f"{tag}_test_maps.npz", maps=test_maps.astype(np.float16))
 
     t5 = threshold_at_frr(calib_scores, 0.05)
     example_figure(split["test"], imgs["test"], test_maps, masks, t5,
-                   REPO / "docs" / "examples" / f"{method}_{category}.png")
+                   REPO / "docs" / "examples" / f"{tag}.png")
 
     print(f"\n  [{category}] best {best_params}")
     print(f"  image AUROC {rows[0]['image_auroc']:.4f}   pixel AUROC {rows[0]['pixel_auroc']:.4f}   "
@@ -128,8 +130,13 @@ def main() -> None:
     ap.add_argument("--categories", nargs="*", default=None)
     ap.add_argument("--config", default=None)
     ap.add_argument("--experiment", default="main")
+    ap.add_argument("--image-size", type=int, default=None, help="needs its own --experiment name")
     args = ap.parse_args()
     cfg = load_config(args.config)
+    if args.image_size and args.image_size != cfg["image_size"]:
+        if args.experiment == "main":
+            ap.error("another image size needs its own --experiment name")
+        cfg["image_size"] = args.image_size
     for cat in args.categories or cfg["categories"]:
         run(args.method, cat, cfg, args.experiment)
 

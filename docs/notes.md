@@ -265,6 +265,46 @@ false alarms are counted out of 5 stations:
   test period, so it is an observation, not a validated choice. A drift may also be
   legitimate (recalibration, new batch): an alarm needs a human decision.
 
+### Edge demo on an ESP32 (edge/m5stick/, scripts/export_m5.py, scripts/check_m5.py)
+
+The seed-0 station (20 measurements) is trained on the PC and scored on an
+ESP32-PICO-V3-02 (M5Stick, 240 MHz, float32). The stream is 400 healthy test
+units in original units, with injected spikes, broken relations and a drift
+from unit 200. It is a replay of recorded data, not a live sensor.
+
+- **Same result as Python:** 400/400 decisions (all three monitors) and top
+  measurements identical, largest relative score difference 1.2e-6.
+- **Cost:** median 89 us, p99 111 us per unit (scoring only); firmware 524 KB
+  flash, 29 KB static RAM.
+- **Alarms without an injected fault (191 units):** limits 30, Mahalanobis 25,
+  MEWMA 5, against a 5% target for the first two. The threshold is stale under drift.
+- Broken relation: limits 1/4, Mahalanobis 4/4 (illustration only; the numbers
+  are in the injection section).
+- MEWMA also reacts to single spikes and stays high for one more unit, so its
+  alarm does not by itself mean drift.
+- UCI Hydraulic Systems was checked first and rejected: 21 of 2205 cycles are
+  healthy in all four components (10 of them stable).
+
+## PatchCore (results/main.csv, method "patchcore")
+
+Own implementation, layers 2+3, greedy coreset; grid on val: backbone
+{resnet18, wide_resnet50_2} x memory_size {2000, 10000}.
+
+| category | size | image AUROC | AUPRO | caught @5% FRR | false rejects | CPU ms/img |
+|---|---|---|---|---|---|---|
+| metal_nut | 256 | 0.998 | 0.953 | 45/46 | 0/11 | 55 |
+| screw | 256 | 0.972 | 0.932 | 47/59 | 0/21 | 20 |
+| transistor | 256 | 1.000 | 0.942 | 20/20 | 5/30 | 91 |
+| metal_nut | 512 | 0.998 | 0.951 | 45/46 | 1/11 | 77 |
+| screw | 512 | 0.976 | 0.969 | 54/59 | 0/21 | 419 |
+| transistor | 512 | 0.965 | 0.791 | 19/20 | 3/30 | 746 |
+
+- Best image AUROC and recall in every category. 512 px helps only screw
+  (thread_side 5/11 to 8/11), partly with a larger backbone chosen on val.
+- The transistor threshold from calib is too low for the test goods (5/30).
+- Timings were taken while other jobs ran; re-measure. Why 512 px is worse on
+  transistor has not been investigated.
+
 ## Bugs found
 
 - **cv2.warpPolar without WARP_FILL_OUTLIERS** left samples outside the image uninitialised, so the rotation estimate was randomly wrong for off-centre parts.
@@ -279,4 +319,4 @@ false alarms are counted out of 5 stations:
 - ~~M3: convolutional autoencoder.~~ Done; see the section above.
 - Check the SSIM hypothesis by looking at SSIM maps of good images.
 - ~~Add AUPRO, since pixel AUROC is dominated by background.~~ Done; see the AUPRO section above.
-- M4: pretrained-feature methods.
+- ~~M4: PatchCore.~~ Done; README still to be updated, timings to re-measure.
