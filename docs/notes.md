@@ -268,7 +268,7 @@ false alarms are counted out of 5 stations:
 ### Edge demo on an ESP32 (edge/m5stick/, scripts/export_m5.py, scripts/check_m5.py)
 
 The seed-0 station (20 measurements) is trained on the PC and scored on an
-ESP32-PICO-V3-02 (M5Stick, 240 MHz, float32). The stream is 400 healthy test
+ESP32-PICO-V3-02 (M5StickC Plus2, 240 MHz, float32). The stream is 400 healthy test
 units in original units, with injected spikes, broken relations and a drift
 from unit 200. It is a replay of recorded data, not a live sensor.
 
