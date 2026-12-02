@@ -128,8 +128,8 @@ units with injected faults; it has not been tested on a live line.
 |---|---|
 | Decisions and top measurement equal to Python | 400/400 |
 | Largest relative score difference | 1.2e-6 |
-| Time per unit (scoring only) | median 89 µs, p99 111 µs |
-| Firmware flash / static RAM | 524 KB / 29 KB |
+| Time per unit (scoring only) | median 137 µs, p99 169 µs |
+| Firmware flash / static RAM | 547 KB / 27 KB |
 | Alarms on the 191 units without an injected fault | limits 30, Mahalanobis 25 (5% target), MEWMA 5 |
 
 The last row is a limitation: the thresholds come from older units and the

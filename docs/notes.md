@@ -274,8 +274,8 @@ from unit 200. It is a replay of recorded data, not a live sensor.
 
 - **Same result as Python:** 400/400 decisions (all three monitors) and top
   measurements identical, largest relative score difference 1.2e-6.
-- **Cost:** median 89 us, p99 111 us per unit (scoring only); firmware 524 KB
-  flash, 29 KB static RAM.
+- **Cost:** median 137 us, p99 169 us per unit (scoring only); firmware 547 KB
+  flash, 27 KB static RAM.
 - **Alarms without an injected fault (191 units):** limits 30, Mahalanobis 25,
   MEWMA 5, against a 5% target for the first two. The threshold is stale under drift.
 - Broken relation: limits 1/4, Mahalanobis 4/4 (illustration only; the numbers

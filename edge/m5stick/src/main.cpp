@@ -1,83 +1,118 @@
-// Stand-alone replay of recorded SECOM units. The PC is only needed for flashing and for check_m5.py.
-// Button A: pause / run.  Button B: switch page.  Serial 'v': score the whole stream and print it.
+// Stand-alone demo on recorded SECOM units. The PC is only needed for flashing and for check_m5.py.
+// Button A: next scene.  Button B: details.  Serial 'v': score the whole stream and print it.
+// Scenes show selected units; every score is computed live, from unit 0 on (the MEWMA has memory).
 #include <M5Unified.h>
 #include "scorer.h"
 
-static const uint32_t PERIOD_MS = 500;
-static const char* TRUTH_NAME[] = {"normal", "spike", "relation", "drift"};
+static const uint32_t FRAME_MS = 30;   // drift scene: one unit per frame, 200 units = about 6 s
+static const int DRIFT_START = 200;
 
 M5Canvas canvas(&M5.Display);
 Scorer scorer;
-int unit = 0, page = 0;
-bool paused = false;
+int scene = 0, unit = 0, first_alarm = -1;
+bool details = false;
 uint32_t last = 0, us = 0;
 Result res = {0, 0, 0, 0};
-float hist_maha[N_UNITS], hist_mewma[N_UNITS];
+float hist[N_UNITS];
 
 // Data source. Replace this to read USB, I2C or CAN instead of the stored stream.
 const float* read_unit(int i) { return &STREAM[i * N_MEAS]; }
 
-void verdict(int y, const char* name, float score, float thr, const char* bad) {
-  bool alarm = score > thr;
-  canvas.setTextColor(TFT_WHITE);
-  canvas.setCursor(6, y);
-  canvas.print(name);
-  int w = (int)(fminf(score / thr / 2.0f, 1.0f) * 80);
-  canvas.drawRect(96, y, 82, 14, TFT_DARKGREY);
-  canvas.fillRect(97, y + 1, w, 12, alarm ? TFT_RED : TFT_GREEN);
-  canvas.drawFastVLine(137, y - 2, 18, TFT_WHITE);  // threshold
-  canvas.setTextColor(alarm ? TFT_RED : TFT_GREEN);
-  canvas.setCursor(186, y);
-  canvas.print(alarm ? bad : "OK");
+void score_unit(int i) {
+  uint32_t t = micros();
+  res = scorer.step(read_unit(i));
+  us = micros() - t;
+  unit = i;
+  hist[i] = res.mewma;
 }
 
-void plot(const float* h, float thr, int y0, int height, const char* name) {
+bool limits_nok() { return res.limits > THR_LIMITS; }
+bool maha_nok() { return res.maha > THR_MAHA; }
+bool mewma_nok() { return res.mewma > THR_MEWMA; }
+
+bool is_scene_unit() {
+  if (scene == 0) return TRUTH[unit] == 0 && !limits_nok() && !maha_nok() && !mewma_nok();
+  if (scene == 1) return TRUTH[unit] == 2 && !limits_nok() && maha_nok();
+  return unit == DRIFT_START - 1;
+}
+
+void start_scene() {
+  scorer.reset();
+  first_alarm = -1;
+  for (int i = 0; i < N_UNITS; i++) {
+    score_unit(i);
+    if (is_scene_unit()) return;
+  }
+}
+
+void half(int x, const char* title, bool nok) {
+  canvas.fillRect(x, 0, 120, 106, nok ? TFT_RED : TFT_DARKGREEN);
   canvas.setTextColor(TFT_WHITE);
-  canvas.setCursor(4, y0);
-  canvas.print(name);
-  int base = y0 + height;
-  canvas.drawFastHLine(0, base - height / 2, 240, TFT_DARKGREY);  // threshold
-  int from = unit > 239 ? unit - 239 : 0;
-  for (int i = from; i <= unit; i++) {
-    int v = (int)(fminf(h[i] / thr / 2.0f, 1.0f) * height);
-    canvas.drawPixel(i - from, base - v, h[i] > thr ? TFT_RED : TFT_GREEN);
+  canvas.setFont(&fonts::FreeSansBold9pt7b);
+  canvas.drawString(title, x + 60, 22);
+  canvas.setFont(&fonts::FreeSansBold24pt7b);
+  canvas.drawString(nok ? "NOK" : "OK", x + 60, 66);
+}
+
+void draw_details() {
+  canvas.setTextDatum(textdatum_t::top_left);
+  canvas.setFont(&fonts::FreeSans9pt7b);
+  const char* names[] = {"Limits", "Mahalanobis", "MEWMA"};
+  float ratio[] = {res.limits / THR_LIMITS, res.maha / THR_MAHA, res.mewma / THR_MEWMA};
+  for (int i = 0; i < 3; i++) {
+    canvas.setTextColor(ratio[i] > 1 ? TFT_RED : TFT_GREEN);
+    canvas.drawString(names[i], 6, 6 + 26 * i);
+    char b[32];
+    snprintf(b, sizeof b, "%.2f x thr", ratio[i]);
+    canvas.drawString(b, 130, 6 + 26 * i);
+  }
+  char b[48];
+  canvas.setTextColor(TFT_WHITE);
+  snprintf(b, sizeof b, "unit %d   %lu us", unit + 1, (unsigned long)us);
+  canvas.drawString(b, 6, 86);
+  snprintf(b, sizeof b, "SECOM replay  injected: %s",
+           TRUTH[unit] == 0 ? "no" : TRUTH[unit] == 1 ? "spike" : TRUTH[unit] == 2 ? "relation" : "drift");
+  canvas.setFont(&fonts::Font2);
+  canvas.drawString(b, 6, 113);
+}
+
+void draw_drift() {
+  canvas.setFont(&fonts::FreeSansBold18pt7b);
+  bool seen = first_alarm >= 0;
+  canvas.fillRect(0, 0, 240, 40, seen ? TFT_RED : TFT_DARKGREEN);
+  canvas.setTextColor(TFT_WHITE);
+  canvas.drawString(seen ? "DRIFT" : "OK", 120, 20);
+  const int base = 133, h = 88;
+  canvas.drawFastHLine(0, base - h / 2, 240, TFT_WHITE);  // threshold
+  int px = 0, py = base;
+  for (int i = DRIFT_START; i <= unit; i++) {
+    int x = (i - DRIFT_START) * 239 / (N_UNITS - DRIFT_START - 1);
+    int y = base - (int)(fminf(hist[i] / THR_MEWMA / 2.0f, 1.0f) * h);
+    if (i > DRIFT_START) canvas.drawLine(px, py, x, y, hist[i] > THR_MEWMA ? TFT_RED : TFT_GREEN);
+    px = x;
+    py = y;
   }
 }
 
 void draw() {
   canvas.fillScreen(TFT_BLACK);
   canvas.setTextSize(1);
-  canvas.setFont(&fonts::Font2);
-  if (page == 0) {
-    canvas.setTextColor(TFT_LIGHTGREY);
-    canvas.setCursor(6, 2);
-    canvas.printf("SECOM replay  %03d/%d %s", unit + 1, N_UNITS, paused ? "PAUSED" : "");
-    verdict(26, "Limits", res.limits, THR_LIMITS, "NOK");
-    verdict(50, "Mahalanobis", res.maha, THR_MAHA, "NOK");
-    verdict(74, "MEWMA", res.mewma, THR_MEWMA, "DRIFT");
-    canvas.setTextColor(TFT_WHITE);
-    canvas.setCursor(6, 98);
-    if (res.maha > THR_MAHA) canvas.printf("top: m%03d", MEAS_ID[res.top]);
-    canvas.setTextColor(TFT_LIGHTGREY);
-    canvas.setCursor(150, 98);
-    canvas.printf("%lu us", (unsigned long)us);
-    canvas.setCursor(6, 117);
-    canvas.printf("injected: %s", TRUTH_NAME[TRUTH[unit]]);
-    if (TRUTH_MEAS[unit] >= 0) canvas.printf(" m%03d", MEAS_ID[TRUTH_MEAS[unit]]);
+  canvas.setTextDatum(textdatum_t::middle_center);
+  if (details) {
+    draw_details();
+  } else if (scene == 2) {
+    draw_drift();
   } else {
-    plot(hist_maha, THR_MAHA, 0, 64, "Mahalanobis");
-    plot(hist_mewma, THR_MEWMA, 68, 64, "MEWMA");
+    half(0, "LIMITS", limits_nok());
+    half(120, "MODEL", maha_nok());
+    canvas.drawFastVLine(120, 0, 106, TFT_BLACK);
+    canvas.setFont(&fonts::FreeSansBold9pt7b);
+    canvas.setTextColor(TFT_WHITE);
+    char b[32] = "healthy unit";
+    if (maha_nok()) snprintf(b, sizeof b, "check sensor m%03d", MEAS_ID[res.top]);
+    canvas.drawString(b, 120, 121);
   }
   canvas.pushSprite(0, 0);
-}
-
-void process() {
-  if (unit == 0) scorer.reset();
-  uint32_t t = micros();
-  res = scorer.step(read_unit(unit));
-  us = micros() - t;
-  hist_maha[unit] = res.maha;
-  hist_mewma[unit] = res.mewma;
 }
 
 void verify() {
@@ -99,8 +134,9 @@ void setup() {
   M5.begin(cfg);
   Serial.begin(115200);
   M5.Display.setRotation(1);
+  M5.Display.setBrightness(200);
   canvas.createSprite(240, 135);
-  process();
+  start_scene();
   draw();
 }
 
@@ -108,14 +144,20 @@ void loop() {
   M5.update();
   bool dirty = false;
   if (Serial.available() && Serial.read() == 'v') verify();
-  if (M5.BtnA.wasPressed()) { paused = !paused; dirty = true; }
-  if (M5.BtnB.wasPressed()) { page ^= 1; dirty = true; }
-  if (!paused && millis() - last >= PERIOD_MS) {
+  if (M5.BtnA.wasPressed()) {
+    scene = (scene + 1) % 3;
+    details = false;
+    start_scene();
     last = millis();
-    unit = (unit + 1) % N_UNITS;
-    process();
+    dirty = true;
+  }
+  if (M5.BtnB.wasPressed()) { details = !details; dirty = true; }
+  if (scene == 2 && unit < N_UNITS - 1 && millis() - last >= FRAME_MS) {  // stops at the end
+    last = millis();
+    score_unit(unit + 1);
+    if (first_alarm < 0 && mewma_nok()) first_alarm = unit;
     dirty = true;
   }
   if (dirty) draw();
-  delay(5);
+  delay(2);
 }
