@@ -118,3 +118,19 @@ def test_attribution_hits_counts_partner():
     feature, partner = np.array([1, 2]), np.array([-1, 0])
     assert attribution_hits(contrib, feature, partner, top=1).tolist() == [True, True]
     assert attribution_hits(contrib, np.array([0, 2]), np.array([-1, -1]), top=1).tolist() == [False, False]
+
+
+def test_ramp_ewma_and_first_alarm():
+    from anomaly.tabular.drift import ewma, first_alarm, ramp
+
+    r = ramp(10, onset=3, length=4, size=2.0)
+    np.testing.assert_allclose(r, [0, 0, 0, 0.5, 1, 1.5, 2, 2, 2, 2])
+    Z = np.random.default_rng(0).normal(size=(2, 10, 3))
+    E, prev = ewma(Z, 0.2), np.zeros((2, 3))
+    for t in range(10):                  # recursion, per stream
+        prev = 0.8 * prev + 0.2 * Z[:, t]
+        np.testing.assert_allclose(E[:, t], prev)
+    later = Z.copy()
+    later[:, 6:] += 100                  # causal: the future must not change the past
+    np.testing.assert_allclose(ewma(later, 0.2)[:, :6], E[:, :6])
+    np.testing.assert_array_equal(first_alarm(np.array([[0, 2, 3], [0, 0, 0]]), 1), [1, 3])

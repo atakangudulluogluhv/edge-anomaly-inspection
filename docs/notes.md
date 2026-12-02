@@ -221,6 +221,50 @@ completely blind.
 - Fair caveat: corr_break uses pairs with |r| ≥ 0.9 (often near-duplicate
   sensors), the structure Mahalanobis is built for.
 
+### Slow drift (results/tabular/drift.csv, scripts/drift_experiment.py)
+
+One measurement of a 20-measurement station drifts linearly to ±3σ over 200
+units (onset at unit 100 of 400). 5 stations, 300 streams each. All monitors
+get the same nominal budget: 10% chance of any false alarm per 400-unit stream,
+threshold from resampled reference units. Parameters fixed in advance.
+
+Shuffled background (no natural drift, idealised; mean of 5 stations):
+
+| monitor | detected | clean streams with a false alarm | drift size at alarm (median) |
+|---|---|---|---|
+| limits, per unit | 0.26 (excess over clean: 0.00) | 0.30 | 2.8σ |
+| mahalanobis, per unit | 0.46 | 0.13 | 2.9σ |
+| EWMA λ=0.2 | 0.98 | 0.23 | 2.1σ |
+| EWMA λ=0.05 | 1.00 | 0.20 | 1.1σ |
+| MEWMA λ=0.2 | 0.99 | 0.18 | 1.2σ |
+| MEWMA λ=0.05 | 1.00 | 0.19 | 0.65σ |
+
+Real production order, reference = calib. One clean stream per station, so
+false alarms are counted out of 5 stations:
+
+| monitor | stations that alarm without any injected drift |
+|---|---|
+| limits, per unit | 2/5 |
+| mahalanobis, per unit | 1/5 |
+| EWMA λ=0.2 | 4/5 |
+| MEWMA λ=0.2 | 1/5 |
+| EWMA λ=0.05, MEWMA λ=0.05 | 5/5 |
+
+- **Memory finds slow drift, single-unit scores do not.** Per-unit limits add
+  nothing over their clean alarm rate.
+- **Using correlations helps again:** MEWMA alarms at about 60% of the drift
+  size EWMA needs at the same λ.
+- **The most sensitive monitors are unusable as they are on the real order.**
+  They alarm on every station without an injected fault. The process is not
+  stationary (and serial correlation is not in the resampled thresholds), so
+  "1.00 detected" there means nothing (excess 0.00). MEWMA λ=0.2 is the best
+  compromise here: 1/5 false, and it detects 88–100% on the other 4 stations.
+- Caveats: the actual shuffled false-alarm rates are 0.13–0.30 against the
+  nominal 0.10 (few distinct reference rows, so tails are badly estimated);
+  budgets are equal nominally, not exactly. λ=0.2 looks best after seeing the
+  test period, so it is an observation, not a validated choice. A drift may also be
+  legitimate (recalibration, new batch): an alarm needs a human decision.
+
 ## Bugs found
 
 - **cv2.warpPolar without WARP_FILL_OUTLIERS** left samples outside the image uninitialised, so the rotation estimate was randomly wrong for off-centre parts.
