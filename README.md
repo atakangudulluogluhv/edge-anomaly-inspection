@@ -18,6 +18,11 @@ model runs stand-alone on a [microcontroller](#edge-demo-m5stickc-plus2).
 > **Status:** work in progress. Classical baseline, autoencoder, PatchCore, the
 > tabular track and the microcontroller demo are done; robustness tests and
 > edge deployment of the image models are next (see [Roadmap](#roadmap)).
+>
+> **Scope:** the image results use all good images of the fit split (80% of the
+> official train set); few-shot runs with a handful of images are not done yet.
+> Only the tabular model runs on an edge device so far; the image models are timed
+> on the CPU of the development PC.
 
 ## Why one-class learning
 
@@ -261,6 +266,7 @@ docs/
 - [x] Tabular track: SECOM, injected faults, slow drift
 - [x] Tabular model on a microcontroller
 - [x] AUPRO metric
+- [ ] Few-shot runs (5, 10 and 20 good images)
 - [ ] Robustness to lighting changes
 - [ ] ONNX export and edge benchmark of the image models
 - [ ] Failure gallery and final write-up
