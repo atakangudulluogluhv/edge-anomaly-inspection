@@ -278,7 +278,16 @@ docs/
 
 ## Data and licence
 
-MVTec AD is licensed under CC BY-NC-SA 4.0 (non-commercial use only) and is
-not included in this repository. Paper: Bergmann et al., "MVTec AD – A
-Comprehensive Real-World Dataset for Unsupervised Anomaly Detection",
-CVPR 2019.
+The code is released under the [MIT licence](LICENSE). It does not cover the
+third-party data below.
+
+- **MVTec AD:** [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+  (non-commercial use only). The dataset is not included. The figures in
+  [`docs/examples/`](docs/examples/) are adapted from its images (resized, with
+  anomaly maps and outlines added) and are shared under the same licence. Paper:
+  Bergmann et al., "MVTec AD – A Comprehensive Real-World Dataset for
+  Unsupervised Anomaly Detection", CVPR 2019.
+- **SECOM:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
+  McCann, M. & Johnston, A. (2008). SECOM [Dataset]. UCI Machine Learning
+  Repository. https://doi.org/10.24432/C54305. Files in `edge/m5stick/` contain
+  data derived from it: 20 measurements of 400 units, with injected faults.
