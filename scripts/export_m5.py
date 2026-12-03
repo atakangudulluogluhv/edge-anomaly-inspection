@@ -101,6 +101,14 @@ def main() -> None:
     for name, a in (("MEDIAN", med), ("SCALE", scale), ("LIMIT", limits.L), ("MEAN_FIT", maha.mean),
                     ("PREC", maha.P), ("MEAN_REF", mon.mean), ("STREAM", raw)):
         h += c_array(name, a)
+    # Scatter plot on the device: the pair of the first broken relation, 120 fit units.
+    u = int(np.where(truth == 2)[0][0])
+    pj = int(where[u])
+    gap = np.abs(np.abs(zz[u]) - abs(zz[u, pj]))
+    gap[pj] = np.inf
+    pk = int(gap.argmin())
+    cloud = zf[np.linspace(0, len(zf) - 1, 120).astype(int)][:, [pk, pj]]
+    h += f"#define PAIR_X {pk}\n#define PAIR_Y {pj}\n#define N_CLOUD {len(cloud)}\n" + c_array("CLOUD", cloud)
     h += c_array("MEAS_ID", pre.keep[cols], "int16_t") + c_array("TRUTH", truth, "uint8_t")
     h += c_array("TRUTH_MEAS", where, "int8_t")
     (OUT / "src").mkdir(exist_ok=True)

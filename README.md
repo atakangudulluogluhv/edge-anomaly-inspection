@@ -133,12 +133,15 @@ units with injected faults; it has not been tested on a live line.
 |---|---|
 | Decisions and top measurement equal to Python | 400/400 |
 | Largest relative score difference | 1.2e-6 |
-| Time per unit (scoring only) | median 137 µs, p99 169 µs |
-| Firmware flash / static RAM | 547 KB / 27 KB |
+| Time per unit (scoring only) | median 164 µs, p99 200 µs (varied between firmware builds, cause unknown) |
+| Firmware flash / static RAM | 532 KB / 27 KB |
 | Alarms on the 191 units without an injected fault | limits 30, Mahalanobis 25 (5% target), MEWMA 5 |
 
-The last row is a limitation: the thresholds come from older units and the
-process has moved.
+The last row is a limitation. On this station sample size alone does not explain the
+excess (random redraws give about 2–10%), so something changed over time; the cause
+is not known. Over 20 stations the median false-reject rate is 4.5% (limits) and
+5.8% (Mahalanobis), but 6 and 5 stations are clearly above what random redraws give
+(`scripts/drift_cause.py`).
 
 ```bash
 python scripts/export_m5.py                       # train, write model_data.h
@@ -211,6 +214,7 @@ python scripts/evaluate.py --method patchcore --experiment res512 --image-size 5
 python scripts/evaluate_tabular.py
 python scripts/inject_faults.py
 python scripts/drift_experiment.py
+python scripts/drift_cause.py
 ```
 
 The data location is set by `data_root` in
@@ -238,6 +242,7 @@ scripts/
   make_splits.py            build the fixed fit/calib/val/test splits
   evaluate.py               fit -> tune on val -> threshold on calib -> report on test
   evaluate_tabular.py, inject_faults.py, drift_experiment.py   SECOM experiments
+  drift_cause.py            false-reject rate: time order vs random redraws
   export_m5.py, check_m5.py   export to the microcontroller, compare with Python
 edge/m5stick/               stand-alone ESP32 firmware (PlatformIO)
 src/anomaly/

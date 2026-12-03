@@ -265,6 +265,26 @@ false alarms are counted out of 5 stations:
   test period, so it is an observation, not a validated choice. A drift may also be
   legitimate (recalibration, new batch): an alarm needs a human decision.
 
+### Why the false-reject rate misses 5% (scripts/drift_cause.py)
+
+20 stations, healthy units only, 599 test units. Time order against 200 random redraws
+of the same sizes (results/tabular/drift_cause.csv):
+
+| method | ordered FRR, median (range) | stations above the 95th percentile of shuffled thresholds |
+|---|---|---|
+| limits | 4.5% (1.7-25.0%) | 6/20 |
+| mahalanobis | 5.8% (1.5-21.7%) | 5/20 |
+
+- **Most stations are near target; some are far off.** The demo station (seed 0,
+  first, not picked by result) is one of the bad ones: 18% and 22% over all test units.
+- **Demo station: sample size does not explain it.** On the first 200 test units
+  (16% and 14%) the 95% range of shuffled draws is about 2-10%; p <= 0.01.
+- So something changed with time on that station. It is not shown which measurement,
+  whether the threshold or the model is stale, or why.
+- Caveats: shuffled rates are 5% by construction; serial correlation is also
+  destroyed; stations share units, so 6/20 and 5/20 are not independent counts;
+  p-values are not corrected for 20 stations.
+
 ### Edge demo on an ESP32 (edge/m5stick/, scripts/export_m5.py, scripts/check_m5.py)
 
 The seed-0 station (20 measurements) is trained on the PC and scored on an
@@ -274,10 +294,10 @@ from unit 200. It is a replay of recorded data, not a live sensor.
 
 - **Same result as Python:** 400/400 decisions (all three monitors) and top
   measurements identical, largest relative score difference 1.2e-6.
-- **Cost:** median 137 us, p99 169 us per unit (scoring only); firmware 547 KB
+- **Cost:** median 164 us, p99 200 us per unit (scoring only; 89 and 137 us in earlier builds, cause unknown); firmware 532 KB
   flash, 27 KB static RAM.
 - **Alarms without an injected fault (191 units):** limits 30, Mahalanobis 25,
-  MEWMA 5, against a 5% target for the first two. The threshold is stale under drift.
+  MEWMA 5, against a 5% target for the first two. Time order matters on this station; the cause is not known (see the section above).
 - Broken relation: limits 1/4, Mahalanobis 4/4 (illustration only; the numbers
   are in the injection section).
 - MEWMA also reacts to single spikes and stays high for one more unit, so its
