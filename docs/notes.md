@@ -1,8 +1,8 @@
 # Working notes
 
-Findings and decisions collected while building the project. The README is
-written from these notes and from `results/*.csv` at the end. Every number here
-was produced by a script; the source file is named next to it.
+Findings and decisions collected while building the project, in the order they
+were made. The README summarises these notes and `results/*.csv`. Every number
+here was produced by a script; the source file is named next to it.
 
 ## Decisions
 
@@ -22,7 +22,7 @@ was produced by a script; the source file is named next to it.
 
 - **Counts:** metal_nut 220/115, screw 320/160, transistor 213/100 (train/test). They match the official numbers (`scripts/download.py`).
 - **transistor:** only 5 test images per defect type, so per-defect recall moves in 20% steps. Always report it with a CI.
-- **screw:** defects are tiny. A scratch_neck example covers 141 pixels of a 256×256 mask, about 0.2%. Downscaling may erase thin defects, so try a higher resolution in M4.
+- **screw:** defects are tiny. A scratch_neck example covers 141 pixels of a 256×256 mask, about 0.2%. Downscaling may erase thin defects, so PatchCore is also run at 512 px (see the PatchCore section).
 
 ## Classical baseline, metal_nut (results/main.csv, experiment "main")
 
@@ -34,7 +34,7 @@ was produced by a script; the source file is named next to it.
   - Good images from the official test split score slightly higher than calib goods from train (AUROC 0.60 between the two; 0.5 would be no shift).
   - With n = 11 the CI is about 10–57%.
   - So it is a small distribution shift plus a tiny sample. This goes in Limitations; a factory sees the same thing from batch to batch.
-- **Outlier:** one val good image scores 18.7, far above all other goods (max of the others ≈ 7.7). Check it in the failure gallery (M7).
+- **Outlier:** one val good image scores 18.7, far above all other goods (max of the others ≈ 7.7). Not inspected yet (see Open items).
 
 ## Classical baseline, screw (results/main.csv, experiment "main")
 
@@ -92,7 +92,7 @@ of map. Grid on val: loss {mse, ssim} × latent_dim {64, 256}. Trained on GPU
 - **Pixel AUROC is higher everywhere (0.89–0.98) even where image AUROC is
   worse.** Careful: pixel AUROC is dominated by the large, easy background,
   which the AE reconstructs almost perfectly. It does not mean the AE finds
-  small defects better. An AUPRO metric would show this (open item).
+  small defects better. The AUPRO section below confirms this.
 - **Val/test disagreement:** metal_nut val 0.69 vs test 0.61, screw val 0.78
   vs test 0.89. The halves have 11–30 goods, so ±0.1 is expected noise.
 - **Speed:** 10 ms/image on CPU, faster than classical with alignment
@@ -322,7 +322,7 @@ Own implementation, layers 2+3, greedy coreset; grid on val: backbone
 - Best image AUROC and recall in every category. 512 px helps only screw
   (thread_side 5/11 to 8/11), partly with a larger backbone chosen on val.
 - The transistor threshold from calib is too low for the test goods (5/30).
-- Timings were taken while other jobs ran; re-measure. Why 512 px is worse on
+- Timings were taken while other jobs ran (see Open items). Why 512 px is worse on
   transistor has not been investigated.
 
 ## Bugs found
@@ -335,8 +335,9 @@ Own implementation, layers 2+3, greedy coreset; grid on val: backbone
 
 ## Open items
 
-- ~~Run the classical method on screw and transistor.~~ Done; see the sections above.
-- ~~M3: convolutional autoencoder.~~ Done; see the section above.
 - Check the SSIM hypothesis by looking at SSIM maps of good images.
-- ~~Add AUPRO, since pixel AUROC is dominated by background.~~ Done; see the AUPRO section above.
-- ~~M4: PatchCore.~~ Done; README still to be updated, timings to re-measure.
+- Re-measure PatchCore CPU timings on an idle machine.
+- Find out why 512 px is worse than 256 px on transistor.
+- Inspect the metal_nut val good image that scores 18.7 (classical baseline).
+- Few-shot runs, lighting robustness, ONNX export and an edge benchmark of the
+  image models (see the README roadmap).

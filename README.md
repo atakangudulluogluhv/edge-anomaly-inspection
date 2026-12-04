@@ -1,5 +1,13 @@
 # Few-shot visual anomaly detection for industrial inspection, on the edge
 
+[![tests](https://github.com/atakangudulluogluhv/edge-anomaly-inspection/actions/workflows/tests.yml/badge.svg)](https://github.com/atakangudulluogluhv/edge-anomaly-inspection/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+![PatchCore on a bent metal nut: input with the true defect outlined, anomaly map, thresholded overlay](docs/examples/banner.png)
+
+<sub>PatchCore on a bent `metal_nut` (MVTec AD). Left: input with the true defect
+outlined in green. Middle: anomaly map. Right: overlay, flagged region in red.</sub>
+
 Detect defective parts on a production line from camera images, using **only
 images of good parts** for training, and do it fast enough to run on a small
 CPU-only device next to the line.
@@ -258,7 +266,7 @@ tests/                      unit tests (synthetic data, run in CI)
 docs/
   theory.md                 the ideas behind each method and metric
   notes.md                  working log: decisions, findings, bugs, open items
-  faq.md                    short answers to common design questions
+  faq.md                    design choices and their reasons
   examples/                 anomaly map figures
 ```
 
